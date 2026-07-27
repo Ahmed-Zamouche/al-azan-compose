@@ -45,6 +45,7 @@ class AdhanScheduler @Inject constructor(
     private val alarmRepository: AlarmRepository,
     private val notificationRepository: NotificationRepository,
     private val audioDurationProbe: AudioDurationProbe,
+    private val swedishDownloader: com.github.meypod.al_azan.core.data.network.SwedishDownloader,
 ) {
     private val mutex = Mutex()
 
@@ -67,11 +68,10 @@ class AdhanScheduler @Inject constructor(
             val settings = settingsRepository.data.first()
             val alarmSettings = alarmSettingsRepository.data.first()
             val calc = calculationSettingsRepository.data.first()
-            val parameters = calc.parameters
             val location = favoriteLocationsRepository.data.first()
                 .firstOrNull { it.id == calc.locationId }?.locationDetail
 
-            if (parameters == null || location == null || !alarmSettings.hasAnyNotification()) {
+            if (!calc.isConfigured || location == null || !alarmSettings.hasAnyNotification()) {
                 cancelAll()
                 lastSignature = null
                 return@withLock null
@@ -90,6 +90,18 @@ class AdhanScheduler @Inject constructor(
             }
             val fromMs = maxOf(nowMs, deliveredMs + AlarmSchedulingDefaults.REFIRE_GUARD_MS, silencedUntilMs)
 
+            // Ensure IFIS data is pre-fetched for offline/background support
+            if (calc.swedishCityId != null) {
+                val calendar = java.util.Calendar.getInstance()
+                val currentYear = calendar.get(java.util.Calendar.YEAR)
+                val currentMonth = calendar.get(java.util.Calendar.MONTH) + 1
+
+                swedishDownloader.prefetchYear(calc.swedishCityId, currentYear)
+                if (currentMonth == 12 && calendar.get(java.util.Calendar.DAY_OF_MONTH) >= 25) {
+                    swedishDownloader.prefetchYear(calc.swedishCityId, currentYear + 1)
+                }
+            }
+
             // "Skip": pass over any occurrence the user skipped (logical (prayer, date) match), so the
             // next non-skipped prayer is armed instead — no time-based floor, so it survives re-calcs.
             // When [notifyOnSkippedAdhan] is on, a skipped adhan is NOT passed over: it's still armed but
@@ -97,11 +109,12 @@ class AdhanScheduler @Inject constructor(
             val notifyOnSkip = alarmSettings.notifyOnSkippedAdhan
             val next = getNextShariaTimesUseCase(
                 instant = Instant.fromEpochMilliseconds(fromMs),
-                calculationParameters = parameters,
+                calculationParameters = calc.effectiveParameters,
                 calculationAdjustments = calc.calculationAdjustments,
                 arabicCalendar = settings.selectedArabicCalendar,
                 locationDetail = location,
                 alarmSettings = alarmSettings,
+                swedishCityId = calc.swedishCityId,
                 isSkipped = { prayer, prayerTime ->
                     !notifyOnSkip && livePruned.isAdhanSkipped(prayer, prayerTime.toLocalDate())
                 },

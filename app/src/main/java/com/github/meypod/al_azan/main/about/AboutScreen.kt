@@ -65,7 +65,7 @@ fun AboutScreen(onAction: (AboutUiAction) -> Unit = {}) {
                 }
                 SettingHeader(
                     stringResource(R.string.home),
-                    annotatedStringResource(R.string.home_url, "https://github.com/meypod/al-azan-compose"),
+                    annotatedStringResource(R.string.home_url, "https://github.com/Ahmed-Zamouche/al-azan-compose"),
                 )
                 SettingHeader(stringResource(R.string.license), "AGPL-3.0")
                 HorizontalDivider()
