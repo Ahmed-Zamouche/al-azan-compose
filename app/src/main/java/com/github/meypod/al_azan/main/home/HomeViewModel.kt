@@ -386,7 +386,7 @@ class HomeViewModel
                     if (swedishCityId != null) {
                         val viewingYear = viewingInstant.toLocalDate().year
                         viewModelScope.launch {
-                            swedishDownloader.prefetchYear(swedishCityId, viewingYear)
+                            try { swedishDownloader.prefetchYear(swedishCityId, viewingYear) } catch (_: Exception) {}
                         }
                     }
                     val location = locations.firstOrNull { loc -> loc.id == calcSettings.locationId }

@@ -110,7 +110,7 @@ class MonthlyViewViewModel @Inject constructor(
                 if (swedishCityId != null) {
                     val viewingYear = anchorInstant.toLocalDate().year
                     viewModelScope.launch {
-                        swedishDownloader.prefetchYear(swedishCityId, viewingYear)
+                        try { swedishDownloader.prefetchYear(swedishCityId, viewingYear) } catch (_: Exception) {}
                     }
                 }
 
