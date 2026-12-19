@@ -46,6 +46,7 @@ class ReminderSyncInitializer @Inject constructor(
     private data class ReminderSyncKey(
         val reminders: List<Reminder>,
         val parameters: CalculationParameters?,
+        val swedishCityId: String?,
         val calculationAdjustments: CalculationAdjustments,
         val locationId: String?,
         val locationLat: Double?,
@@ -72,6 +73,7 @@ class ReminderSyncInitializer @Inject constructor(
                 ReminderSyncKey(
                     reminders = reminders,
                     parameters = calc.parameters,
+                    swedishCityId = calc.swedishCityId,
                     calculationAdjustments = calc.calculationAdjustments,
                     locationId = calc.locationId,
                     locationLat = location?.lat,

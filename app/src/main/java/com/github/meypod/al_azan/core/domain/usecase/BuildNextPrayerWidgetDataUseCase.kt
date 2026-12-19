@@ -38,6 +38,7 @@ class BuildNextPrayerWidgetDataUseCase @Inject constructor(
             arabicCalendar = settings.selectedArabicCalendar,
             locationDetail = location,
             excluding = excluding,
+            swedishCityId = calcSettings.swedishCityId,
         ) ?: return null
 
         val nextMillis = next.prayerTime.toEpochMilliseconds()

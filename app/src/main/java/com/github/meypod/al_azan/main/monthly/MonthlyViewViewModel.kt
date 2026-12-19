@@ -14,7 +14,6 @@ import com.github.meypod.al_azan.core.domain.util.addCalendarMonths
 import com.github.meypod.al_azan.core.domain.util.addDaysTimeZoneAware
 import com.github.meypod.al_azan.core.domain.util.calendarMonthDays
 import com.github.meypod.al_azan.core.domain.util.formatInstant
-import com.github.meypod.al_azan.core.domain.util.toLocalDate
 import com.github.meypod.al_azan.core.data.network.SwedishDownloader
 import kotlinx.coroutines.flow.onStart
 import com.github.meypod.al_azan.core.domain.util.isSameCalendarMonth
@@ -105,12 +104,11 @@ class MonthlyViewViewModel @Inject constructor(
 
                 val now = Clock.System.now()
 
-                // Trigger dynamic prefetch for the viewed year!
+                // Ensure the perennial Swedish timetable is cached offline
                 val swedishCityId = calcSettings.swedishCityId
                 if (swedishCityId != null) {
-                    val viewingYear = anchorInstant.toLocalDate().year
                     viewModelScope.launch {
-                        try { swedishDownloader.prefetchYear(swedishCityId, viewingYear) } catch (_: Exception) {}
+                        try { swedishDownloader.ensureTimetable(swedishCityId) } catch (_: Exception) {}
                     }
                 }
 

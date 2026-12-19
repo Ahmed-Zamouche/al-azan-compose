@@ -50,6 +50,7 @@ class AdhanSyncInitializer @Inject constructor(
     private data class AdhanSyncKey(
         val alarmSettings: AlarmSettings,
         val parameters: CalculationParameters?,
+        val swedishCityId: String?,
         val calculationAdjustments: CalculationAdjustments,
         val locationId: String?,
         val locationLat: Double?,
@@ -76,6 +77,7 @@ class AdhanSyncInitializer @Inject constructor(
                 AdhanSyncKey(
                     alarmSettings = alarmSettings,
                     parameters = calc.parameters,
+                    swedishCityId = calc.swedishCityId,
                     calculationAdjustments = calc.calculationAdjustments,
                     locationId = calc.locationId,
                     locationLat = location?.lat,

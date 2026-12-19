@@ -3,6 +3,7 @@ package com.github.meypod.al_azan.di
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import com.github.meypod.al_azan.core.data.network.SwedishDownloader
 import com.github.meypod.al_azan.core.domain.model.adhan.Prayer
 import com.github.meypod.al_azan.core.domain.model.calculation.CalculationAdjustments
 import com.github.meypod.al_azan.core.domain.model.calculation.CalculationLocationDetail
@@ -42,6 +43,7 @@ class WidgetSyncInitializer @Inject constructor(
     private val favoriteLocationsRepository: FavoriteLocationsRepository,
     private val customWidgetConfigRepository: CustomWidgetConfigRepository,
     private val widgetUpdater: WidgetUpdater,
+    private val swedishDownloader: SwedishDownloader,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -66,6 +68,7 @@ class WidgetSyncInitializer @Inject constructor(
         val selectedLocaleForArabicCalendar: String?,
         val selectedSecondaryCalendar: SecondaryCalendar,
         val parameters: CalculationParameters?,
+        val swedishCityId: String?,
         val calculationAdjustments: CalculationAdjustments,
         val locationId: String?,
         val locationLat: Double?,
@@ -112,6 +115,7 @@ class WidgetSyncInitializer @Inject constructor(
                     selectedLocaleForArabicCalendar = settings.selectedLocaleForArabicCalendar,
                     selectedSecondaryCalendar = settings.selectedSecondaryCalendar,
                     parameters = calc.parameters,
+                    swedishCityId = calc.swedishCityId,
                     calculationAdjustments = calc.calculationAdjustments,
                     locationId = calc.locationId,
                     locationLat = location?.lat,
@@ -123,6 +127,13 @@ class WidgetSyncInitializer @Inject constructor(
             }
                 .distinctUntilChanged()
                 .collect { widgetUpdater.update() }
+        }
+
+        // Redraw widgets once a newly fetched Swedish timetable becomes available locally.
+        scope.launch {
+            swedishDownloader.downloadSignal.collect {
+                widgetUpdater.update()
+            }
         }
 
         // Guarantee the widget is refreshed every time the app comes to the foreground, even when no

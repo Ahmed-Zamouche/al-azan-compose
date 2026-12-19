@@ -90,16 +90,17 @@ class AdhanScheduler @Inject constructor(
             }
             val fromMs = maxOf(nowMs, deliveredMs + AlarmSchedulingDefaults.REFIRE_GUARD_MS, silencedUntilMs)
 
-            // Ensure IFIS data is pre-fetched for offline/background support
-            if (calc.swedishCityId != null) {
-                val calendar = java.util.Calendar.getInstance()
-                val currentYear = calendar.get(java.util.Calendar.YEAR)
-                val currentMonth = calendar.get(java.util.Calendar.MONTH) + 1
-
-                swedishDownloader.prefetchYear(calc.swedishCityId, currentYear)
-                if (currentMonth == 12 && calendar.get(java.util.Calendar.DAY_OF_MONTH) >= 25) {
-                    swedishDownloader.prefetchYear(calc.swedishCityId, currentYear + 1)
+            // Ensure Swedish perennial timetable is cached and any legacy city ID is migrated
+            var effectiveSwedishCityId = calc.swedishCityId
+            if (effectiveSwedishCityId != null) {
+                val resolved = swedishDownloader.resolveSavedCityId(effectiveSwedishCityId)
+                if (resolved != null && resolved != effectiveSwedishCityId) {
+                    calculationSettingsRepository.update {
+                        if (it.swedishCityId == effectiveSwedishCityId) it.copy(swedishCityId = resolved) else it
+                    }
+                    effectiveSwedishCityId = resolved
                 }
+                swedishDownloader.ensureTimetable(effectiveSwedishCityId)
             }
 
             // "Skip": pass over any occurrence the user skipped (logical (prayer, date) match), so the
@@ -114,7 +115,7 @@ class AdhanScheduler @Inject constructor(
                 arabicCalendar = settings.selectedArabicCalendar,
                 locationDetail = location,
                 alarmSettings = alarmSettings,
-                swedishCityId = calc.swedishCityId,
+                swedishCityId = effectiveSwedishCityId,
                 isSkipped = { prayer, prayerTime ->
                     !notifyOnSkip && livePruned.isAdhanSkipped(prayer, prayerTime.toLocalDate())
                 },

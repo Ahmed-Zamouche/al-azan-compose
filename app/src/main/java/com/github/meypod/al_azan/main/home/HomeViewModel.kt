@@ -381,14 +381,13 @@ class HomeViewModel
                     locations,
                     _,
                 ->
-                _uiState.update {
-                    val swedishCityId = calcSettings.swedishCityId
-                    if (swedishCityId != null) {
-                        val viewingYear = viewingInstant.toLocalDate().year
-                        viewModelScope.launch {
-                            try { swedishDownloader.prefetchYear(swedishCityId, viewingYear) } catch (_: Exception) {}
-                        }
+                val swedishCityId = calcSettings.swedishCityId
+                if (swedishCityId != null) {
+                    viewModelScope.launch {
+                        try { swedishDownloader.ensureTimetable(swedishCityId) } catch (_: Exception) {}
                     }
+                }
+                _uiState.update {
                     val location = locations.firstOrNull { loc -> loc.id == calcSettings.locationId }
                     val shariaTimes = if (calcSettings.isConfigured && location != null) {
                         getShariaTimesUseCase(

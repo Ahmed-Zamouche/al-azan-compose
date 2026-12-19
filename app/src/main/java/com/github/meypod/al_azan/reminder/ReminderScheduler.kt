@@ -75,7 +75,6 @@ class ReminderScheduler @Inject constructor(
             val settings = settingsRepository.data.first()
             val alarmSettings = alarmSettingsRepository.data.first()
             val calc = calculationSettingsRepository.data.first()
-            val parameters = calc.parameters
             val location = favoriteLocationsRepository.data.first()
                 .firstOrNull { it.id == calc.locationId }?.locationDetail
             val reminders = reminderRepository.data.first()
@@ -107,21 +106,22 @@ class ReminderScheduler @Inject constructor(
                 .filter { (_, reminderId) -> reminderId !in enabledIds }
                 .forEach { (id, _) -> alarmRepository.cancel(id) }
 
-            if (parameters == null || location == null) {
+            if (!calc.isConfigured || location == null) {
                 lastSignatures.clear()
                 return@withLock emptyList()
             }
-            // Ensure IFIS data is pre-fetched for offline/background support
-            if (calc.swedishCityId != null) {
-                val calendar = java.util.Calendar.getInstance()
-                val currentYear = calendar.get(java.util.Calendar.YEAR)
-                val currentMonth = calendar.get(java.util.Calendar.MONTH) + 1
-                // Prefetch current month
-                swedishDownloader.getPrayerTimes(calc.swedishCityId, currentMonth, currentYear)
-                // Prefetch next month if we are near the end of the month
-                val nextMonth = if (currentMonth == 12) 1 else currentMonth + 1
-                val nextYear = if (currentMonth == 12) currentYear + 1 else currentYear
-                swedishDownloader.getPrayerTimes(calc.swedishCityId, nextMonth, nextYear)
+            // Ensure Swedish perennial timetable is cached and any legacy city ID is migrated
+            var effectiveCalc = calc
+            val savedSwedishCityId = calc.swedishCityId
+            if (savedSwedishCityId != null) {
+                val resolved = swedishDownloader.resolveSavedCityId(savedSwedishCityId)
+                if (resolved != null && resolved != savedSwedishCityId) {
+                    calculationSettingsRepository.update {
+                        if (it.swedishCityId == savedSwedishCityId) it.copy(swedishCityId = resolved) else it
+                    }
+                    effectiveCalc = calc.copy(swedishCityId = resolved)
+                }
+                swedishDownloader.ensureTimetable(effectiveCalc.swedishCityId!!)
             }
             val alarmType = AlarmSchedulingDefaults.alarmType(settings.useDifferentAlarmType)
             val outcomes = mutableListOf<Outcome>()
@@ -133,7 +133,7 @@ class ReminderScheduler @Inject constructor(
                 val fromMs = maxOf(nowMs, deliveredMs + AlarmSchedulingDefaults.REFIRE_GUARD_MS)
                 // "Skip": pass over any occurrence the user skipped (logical (reminderId, date) match) so
                 // the next non-skipped day fires instead — no time-based floor, survives re-calcs.
-                val triggerMs = nextTriggerMs(reminder, fromMs, calc, settings, location, livePruned) ?: continue
+                val triggerMs = nextTriggerMs(reminder, fromMs, effectiveCalc, settings, location, livePruned) ?: continue
 
                 val changed = lastSignatures[reminder.id] != triggerMs
                 newSignatures[reminder.id] = triggerMs
@@ -219,7 +219,7 @@ class ReminderScheduler @Inject constructor(
         location: CalculationLocationDetail,
         skipped: List<SkippedAlarm>,
     ): Long? {
-        val parameters = calc.parameters ?: return null
+        val parameters = calc.effectiveParameters
         val offsetMinutes = (reminder.duration * reminder.durationModifier).toDuration(DurationUnit.MINUTES)
         for (dayOffset in 0..AlarmSchedulingDefaults.SEARCH_DAYS) {
             val dayInstant = Instant.fromEpochMilliseconds(fromMs) + dayOffset.toDuration(DurationUnit.DAYS)

@@ -100,10 +100,10 @@ class BuildWidgetDataUseCaseTest {
         nextDay: Long = nextDayMillis,
     ): BuildWidgetDataUseCase {
         val getShariaTimes = mock<GetShariaTimesUseCase> {
-            on { invoke(any(), any(), any(), any(), any()) } doReturn shariaTimes
+            on { invoke(any(), any(), any(), any(), any(), anyOrNull()) } doReturn shariaTimes
         }
         val getNext = mock<GetNextShariaTimesUseCase> {
-            on { invoke(any(), any(), any(), any(), any(), anyOrNull(), any(), any()) } doReturn next
+            on { invoke(any(), any(), any(), any(), any(), anyOrNull(), any(), anyOrNull(), any()) } doReturn next
         }
         return BuildWidgetDataUseCase(getShariaTimes, getNext, FakeFormatter(nextDay))
     }

@@ -1,76 +1,46 @@
 package com.github.meypod.al_azan.core.domain.usecase
 
+import com.github.meypod.al_azan.core.data.model.swedish.SwptTimetable
 import com.github.meypod.al_azan.core.data.network.SwedishDownloader
 import com.github.meypod.al_azan.core.domain.model.adhan.ShariaTimes
-import com.github.meypod.al_azan.core.domain.util.addDaysTimeZoneAware
 import com.github.meypod.al_azan.core.domain.util.toLocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toInstant
-import kotlin.time.Duration.Companion.hours
+import java.time.LocalDate
 import kotlin.time.Instant
 
 object IfisTimesOverride {
     fun applyOverride(shariaTimes: ShariaTimes, swedishCityId: String, instant: Instant): ShariaTimes {
         return try {
-            applyOverrideInternal(shariaTimes, swedishCityId, instant)
-        } catch (e: Exception) {
-            // If IFIS data is missing or malformed (e.g. future year not yet published),
-            // fall back silently to the mathematical calculation times.
+            val timetable = SwedishDownloader.getTimetableSync(swedishCityId)
+                ?: return shariaTimes
+            applyOverride(shariaTimes, timetable, instant)
+        } catch (_: Exception) {
+            // If Swedish timetable data is missing or invalid, fall back silently to mathematical times.
             shariaTimes
         }
     }
 
-    private fun applyOverrideInternal(shariaTimes: ShariaTimes, swedishCityId: String, instant: Instant): ShariaTimes {
+    fun applyOverride(shariaTimes: ShariaTimes, timetable: SwptTimetable, instant: Instant): ShariaTimes {
         val localDate = instant.toLocalDate()
         @Suppress("DEPRECATION")
-        val month = localDate.monthNumber
-        @Suppress("DEPRECATION")
-        val day = localDate.dayOfMonth
-        val year = localDate.year
+        val todayDate = LocalDate.of(localDate.year, localDate.monthNumber, localDate.dayOfMonth)
+        return applyOverride(shariaTimes, timetable, todayDate)
+    }
 
-        val swedishData = SwedishDownloader.getPrayerTimesSync(swedishCityId, month, year)
-            ?: return shariaTimes // No data yet (future year) → fall back to mathematical
-        val todayData = swedishData.days.find { it.day == day }
-            ?: return shariaTimes // Day not found → fall back
+    fun applyOverride(shariaTimes: ShariaTimes, timetable: SwptTimetable, date: LocalDate): ShariaTimes {
+        val todayTimes = timetable.prayerInstants(date)
+        val tomorrowTimes = timetable.prayerInstants(date.plusDays(1))
 
-        fun parseTime(timeStr: String, datePrefix: String): Instant {
-            val localDateTime = kotlinx.datetime.LocalDateTime.parse("$datePrefix$timeStr:00")
-            val timeZone = TimeZone.of("Europe/Stockholm")
-            val kotlinxInstant = localDateTime.toInstant(timeZone)
-            return Instant.fromEpochMilliseconds(kotlinxInstant.toEpochMilliseconds())
-        }
-
-        val dayStartStr = "${year}-${String.format("%02d", month)}-${String.format("%02d", day)}T"
-        val ifisMaghrib = parseTime(todayData.maghrib, dayStartStr)
-
-        // Fetch tomorrow's IFIS Fajr for correct night duration
-        var tomorrowFajr = shariaTimes.fajr + 24.hours // fallback if missing
-        val tomorrowInstant = addDaysTimeZoneAware(instant, 1)
-        val tomorrowDate = tomorrowInstant.toLocalDate()
-        val tomorrowMonth = tomorrowDate.monthNumber
-        val tomorrowDay = tomorrowDate.dayOfMonth
-        val tomorrowYear = tomorrowDate.year
-
-        val tomorrowSwedishData = SwedishDownloader.getPrayerTimesSync(swedishCityId, tomorrowMonth, tomorrowYear)
-        if (tomorrowSwedishData != null) {
-            val tomorrowData = tomorrowSwedishData.days.find { it.day == tomorrowDay }
-            if (tomorrowData != null) {
-                val tDayStartStr = "${tomorrowYear}-${String.format("%02d", tomorrowMonth)}-${String.format("%02d", tomorrowDay)}T"
-                tomorrowFajr = parseTime(tomorrowData.fajr, tDayStartStr)
-            }
-        }
-
-        val nightDuration = tomorrowFajr - ifisMaghrib
-        val ifisMidnight = ifisMaghrib + (nightDuration / 2)
-        val ifisTahajjud = ifisMaghrib + (nightDuration * 2 / 3)
+        val nightDuration = tomorrowTimes.fajr - todayTimes.maghrib
+        val ifisMidnight = todayTimes.maghrib + (nightDuration / 2)
+        val ifisTahajjud = todayTimes.maghrib + (nightDuration * 2 / 3)
 
         return shariaTimes.copy(
-            fajr = parseTime(todayData.fajr, dayStartStr),
-            sunrise = parseTime(todayData.sunrise, dayStartStr),
-            dhuhr = parseTime(todayData.dhuhr, dayStartStr),
-            asr = parseTime(todayData.asr, dayStartStr),
-            maghrib = ifisMaghrib,
-            isha = parseTime(todayData.isha, dayStartStr),
+            fajr = todayTimes.fajr,
+            sunrise = todayTimes.sunrise,
+            dhuhr = todayTimes.dhuhr,
+            asr = todayTimes.asr,
+            maghrib = todayTimes.maghrib,
+            isha = todayTimes.isha,
             midnight = ifisMidnight,
             tahajjud = ifisTahajjud,
         )

@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.github.meypod.al_azan.core.data.model.swedish.SwedishCityMapper
 import com.github.meypod.al_azan.core.data.network.SwedishDownloader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -32,6 +33,18 @@ class CalculationSettingsViewModel
     init {
         viewModelScope.launch {
             val cities = withContext(Dispatchers.IO) { swedishDownloader.getCities() }
+            if (cities.isNotEmpty()) {
+                val currentCityId = calculationSettingsRepository.fetch().swedishCityId
+                if (currentCityId != null) {
+                    val resolved = SwedishCityMapper.resolveCityId(currentCityId, cities)
+                    if (resolved != currentCityId) {
+                        calculationSettingsRepository.update {
+                            if (it.swedishCityId == currentCityId) it.copy(swedishCityId = resolved) else it
+                        }
+                    }
+                    swedishDownloader.ensureTimetable(resolved)
+                }
+            }
             combine(calculationSettingsRepository.data, settingsRepository.data) { calcSettings, settings ->
                 _uiState.update { state ->
                     state.copy(
@@ -88,11 +101,7 @@ class CalculationSettingsViewModel
     private fun onSwedishCityChange(cityId: String?) {
         viewModelScope.launch {
             if (cityId != null) {
-                // Ensure the times are downloaded for the current month so they are available offline immediately
-                val calendar = java.util.Calendar.getInstance()
-                val year = calendar.get(java.util.Calendar.YEAR)
-                val month = calendar.get(java.util.Calendar.MONTH) + 1
-                swedishDownloader.prefetchYear(cityId, year)
+                swedishDownloader.ensureTimetable(cityId)
             }
             calculationSettingsRepository.update {
                 it.copy(swedishCityId = cityId)

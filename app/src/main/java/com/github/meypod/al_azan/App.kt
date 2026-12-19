@@ -12,6 +12,7 @@ import com.github.meypod.al_azan.di.MigrationEntryPoint
 import com.github.meypod.al_azan.di.NotificationChannelInitializer
 import com.github.meypod.al_azan.di.RamadanNoticeInitializer
 import com.github.meypod.al_azan.di.ReminderSyncInitializer
+import com.github.meypod.al_azan.di.SwedishCitySyncInitializer
 import com.github.meypod.al_azan.di.WidgetSyncInitializer
 import com.tencent.mmkv.MMKV
 import dagger.hilt.android.EntryPointAccessors
@@ -51,6 +52,9 @@ class App :
 
     @Inject
     lateinit var dndSyncInitializer: dagger.Lazy<DndSyncInitializer>
+
+    @Inject
+    lateinit var swedishCitySyncInitializer: dagger.Lazy<SwedishCitySyncInitializer>
 
     @Inject
     lateinit var prayerTimesAppFunctions: Provider<PrayerTimesAppFunctions>
@@ -93,5 +97,6 @@ class App :
         reminderSyncInitializer.get().start()
         ramadanNoticeInitializer.get().start()
         dndSyncInitializer.get().start()
+        swedishCitySyncInitializer.get().start()
     }
 }
