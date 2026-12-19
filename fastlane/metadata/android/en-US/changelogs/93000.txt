@@ -1,0 +1,4 @@
+- Migrate Swedish prayer times to the new fast, offline-first perennial API (bonetider-api)
+- Cache full-year Swedish timetables locally (~4.4 KB per city) with ETag revalidation and CRC-32 integrity checks
+- Automatic CET/CEST daylight saving time handling for Europe/Stockholm
+- Automatic migration of previously saved Swedish city preferences
