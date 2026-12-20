@@ -80,14 +80,6 @@ fun LocationScreenContent(
     modifier: Modifier = Modifier,
     pageScrollState: ScrollState? = null,
 ) {
-    val requestLocation = rememberLocationAccessHelperDialogs(
-        requireBackground = true,
-        onPermissionGranted = {
-            onAction(LocationUiAction.OnTravelModeChange(true))
-        },
-    )
-    // Manual user actions surface the disabled/denied feedback dialogs.
-    val triggerLocation = { requestLocation(true) }
     if (uiState.isNewLocationDialogOpen) {
         NewLocationDialog(
             onAction = onAction,
@@ -127,40 +119,6 @@ fun LocationScreenContent(
         InformationCard(Modifier.fillMaxWidth()) {
             Column {
                 Text(stringResource(R.string.location_info_card))
-            }
-        }
-        ACard { cardPadding ->
-            Column(Modifier.padding(cardPadding)) {
-                SettingSwitch(
-                    stringResource(R.string.location_traveling_mode),
-                    stringResource(R.string.location_traveling_hint),
-                    checked = uiState.travelMode,
-                ) {
-                    if (it) {
-                        triggerLocation()
-                    } else {
-                        onAction(LocationUiAction.OnTravelModeChange(false))
-                    }
-                }
-                AnimatedVisibility(uiState.travelMode && uiState.travelingModeLastUpdate != null) {
-                    if (uiState.travelingModeLastUpdate != null) {
-                        Text(
-                            stringResource(
-                                R.string.last_updated_at,
-                                formatInstant(
-                                    uiState.travelingModeLastUpdate,
-                                    uiState.locale,
-                                    uiState.calendar,
-                                    DateFormat.YEAR_MONTH_DAY + DateFormat.HOUR24_MINUTE,
-                                    uiState.numberingSystem,
-                                ),
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = dimensionResource(R.dimen.tiny_padding)),
-                        )
-                    }
-                }
             }
         }
 
@@ -203,7 +161,7 @@ fun LocationScreenContent(
                         onAction = onAction,
                         selectedId = uiState.selectedLocationId,
                         travelModeWorking = uiState.travelModeWorking,
-                        triggerLocation = triggerLocation,
+                        triggerLocation = {},
                         pageScrollState = pageScrollState,
                     )
                 }

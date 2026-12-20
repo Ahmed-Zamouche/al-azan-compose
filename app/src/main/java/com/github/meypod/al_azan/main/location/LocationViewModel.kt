@@ -3,10 +3,6 @@ package com.github.meypod.al_azan.main.location
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.work.Constraints
-import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.PeriodicWorkRequestBuilder
-import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.github.meypod.al_azan.core.domain.model.calculation.CalculationLocationDetail
 import com.github.meypod.al_azan.core.domain.model.favorite_location.StaticFavoriteLocation
@@ -19,8 +15,6 @@ import com.github.meypod.al_azan.core.domain.repository.FavoriteLocationsReposit
 import com.github.meypod.al_azan.core.domain.repository.GeoInfoRepository
 import com.github.meypod.al_azan.core.domain.repository.SettingsRepository
 import com.github.meypod.al_azan.main.location.components.NewLocationDialogUiState
-import com.github.meypod.al_azan.worker.TRAVEL_MODE_WORK_NAME
-import com.github.meypod.al_azan.worker.TravelModeWorker
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,7 +24,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import kotlin.time.Instant
 
@@ -135,7 +128,7 @@ class LocationViewModel
             // was already off. Guarded so a future path that selects the traveling entry here can't
             // wrongly kill an active session.
             if (locationId != TravelingFavoriteLocation.LOCATION_ID) {
-                WorkManager.getInstance(context).cancelUniqueWork(TRAVEL_MODE_WORK_NAME)
+                WorkManager.getInstance(context).cancelUniqueWork(LEGACY_TRAVEL_MODE_WORK_NAME)
             }
         }
     }
@@ -218,50 +211,7 @@ class LocationViewModel
 
     private fun onTravelModeChange(value: Boolean) {
         viewModelScope.launch {
-            favoriteLocationsRepository.update { locations ->
-                if (value && locations.indexOfFirst { it is TravelingFavoriteLocation } == -1) {
-                    // we just need to make sure to add it to the beginning of locations list once
-                    // then we will hide it from user onwards and show it only when travel mode is enabled
-                    listOf(TravelingFavoriteLocation(CalculationLocationDetail(0.0, 0.0))) + locations
-                } else {
-                    locations
-                }
-            }
-            val nextLocationId = if (value) {
-                val currentLocationId = calculationSettingsRepository.fetch().locationId
-                if (currentLocationId != null) {
-                    settingsRepository.update { it.copy(locationIdBeforeTravel = currentLocationId) }
-                }
-                TravelingFavoriteLocation.LOCATION_ID
-            } else {
-                settingsRepository.fetch().locationIdBeforeTravel ?: (
-                    favoriteLocationsRepository.fetch()
-                        .firstOrNull { it is StaticFavoriteLocation }?.id
-                    )
-            }
-            calculationSettingsRepository.update { calcSettings ->
-                calcSettings.copy(locationId = nextLocationId)
-            }
-
-            // now setup work for it
-            if (value) {
-                val travelModeWorkRequest =
-                    PeriodicWorkRequestBuilder<TravelModeWorker>(15, TimeUnit.MINUTES, 20, TimeUnit.MINUTES)
-                        .setConstraints(Constraints.Builder().setRequiresBatteryNotLow(true).build())
-                        .setInitialDelay(
-                            0,
-                            TimeUnit.SECONDS,
-                        )
-                        .build()
-                WorkManager.getInstance(context)
-                    .enqueueUniquePeriodicWork(
-                        TRAVEL_MODE_WORK_NAME,
-                        ExistingPeriodicWorkPolicy.REPLACE,
-                        travelModeWorkRequest,
-                    )
-            } else {
-                WorkManager.getInstance(context).cancelUniqueWork(TRAVEL_MODE_WORK_NAME)
-            }
+            WorkManager.getInstance(context).cancelUniqueWork(LEGACY_TRAVEL_MODE_WORK_NAME)
         }
     }
 
@@ -293,14 +243,11 @@ class LocationViewModel
     }
 
     private fun collectTravelWorkInfo() {
-        viewModelScope.launch {
-            WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(TRAVEL_MODE_WORK_NAME).collect { workInfoList ->
-                if (workInfoList.isNotEmpty()) {
-                    _uiState.update { it.copy(travelModeWorking = workInfoList[0].state == WorkInfo.State.RUNNING) }
-                } else {
-                    _uiState.update { it.copy(travelModeWorking = false) }
-                }
-            }
-        }
+        // Cancel any legacy periodic travel-mode work left over from older app versions.
+        WorkManager.getInstance(context).cancelUniqueWork(LEGACY_TRAVEL_MODE_WORK_NAME)
+    }
+
+    private companion object {
+        const val LEGACY_TRAVEL_MODE_WORK_NAME = "travel_mode_worker"
     }
 }
