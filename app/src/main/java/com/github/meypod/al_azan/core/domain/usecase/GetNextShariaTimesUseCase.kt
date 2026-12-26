@@ -26,7 +26,7 @@ data class ShariaTimeDetails(
     val sound: Boolean,
 )
 
-private val possiblePrevDayPrayers = listOf(Prayer.Midnight, Prayer.Tahajjud)
+private val possiblePrevDayPrayers = listOf(Prayer.Isha, Prayer.Midnight, Prayer.Tahajjud)
 
 class GetNextShariaTimesUseCase @Inject constructor(
     private val getShariaTimesUseCase: GetShariaTimesUseCase,

@@ -1,5 +1,6 @@
 package com.github.meypod.al_azan.core.domain.usecase
 
+import com.github.meypod.al_azan.core.domain.model.adhan.NON_SWEDISH_API_PRAYERS
 import com.github.meypod.al_azan.core.domain.model.adhan.Prayer
 import com.github.meypod.al_azan.core.domain.model.adhan.ShariaTimes
 import com.github.meypod.al_azan.core.domain.model.calculation.CalculationLocationDetail
@@ -51,7 +52,8 @@ class BuildCustomWidgetDataUseCase @Inject constructor(
         // The countdown and next-prayer highlight must only track prayers the user actually placed on
         // the widget, mirroring the table widget's hidden-prayer exclusion. Otherwise the "next" prayer
         // could be one that isn't shown (e.g. Sunset), so the countdown would target an unseen time.
-        val notPlaced = Prayer.entries.toSet() - config.rows.flatten().toSet()
+        val swedishExcluded = if (calcSettings.swedishCityId != null) NON_SWEDISH_API_PRAYERS else emptySet()
+        val notPlaced = (Prayer.entries.toSet() - config.rows.flatten().toSet()) + swedishExcluded
 
         fun shariaTimesFor(loc: CalculationLocationDetail) = getShariaTimesUseCase(instant, parameters, adjustments, arabicCalendar, loc, calcSettings.swedishCityId)
 
@@ -105,11 +107,11 @@ class BuildCustomWidgetDataUseCase @Inject constructor(
 
         val pages = locations.map { loc ->
             val shariaTimes = if (loc == primary) primaryTimes else shariaTimesFor(loc)
-            val active = activePrayer(shariaTimes, nextFor(loc), settings, instant)
+            val active = activePrayer(shariaTimes, nextFor(loc), settings, instant, swedishExcluded)
             // Rows are the user's explicit arrangement; drop empty rows so they don't leave blank space.
             val prayerRows = config.rows
                 .map { row ->
-                    row.map { prayer ->
+                    row.filter { it !in swedishExcluded }.map { prayer ->
                         CustomWidgetPrayerCell(
                             prayer = prayer,
                             timeText = formatter.formatPrayerTime(
@@ -189,9 +191,10 @@ class BuildCustomWidgetDataUseCase @Inject constructor(
         next: ShariaTimeDetails?,
         settings: Settings,
         instant: Instant,
+        excluding: Set<Prayer> = emptySet(),
     ): Prayer? =
         if (settings.highlightCurrentPrayerWidget) {
-            shariaTimes.currentPrayer(instant)
+            shariaTimes.currentPrayer(instant, excluding = excluding)
         } else {
             next?.takeIf { formatter.isSameDay(it.forInstant, instant) }?.prayer
         }

@@ -3,6 +3,7 @@ package com.github.meypod.al_azan.main.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.meypod.al_azan.core.domain.model.adhan.NON_PRAYERS_IN_ORDER
+import com.github.meypod.al_azan.core.domain.model.adhan.NON_SWEDISH_API_PRAYERS
 import com.github.meypod.al_azan.core.domain.model.adhan.SHARIA_TIMES_IN_ORDER
 import com.github.meypod.al_azan.core.domain.model.alarm.AlarmSettings
 import com.github.meypod.al_azan.core.domain.model.alarm.SkippedAlarm
@@ -280,7 +281,8 @@ class HomeViewModel
                 ->
                 _uiState.update {
                     val location = locations.firstOrNull { loc -> loc.id == calcSettings.locationId }
-                    val hiddenPrayers = settings.hiddenPrayers.toSet()
+                    val swedishExcluded = if (calcSettings.swedishCityId != null) NON_SWEDISH_API_PRAYERS else emptySet()
+                    val hiddenPrayers = settings.hiddenPrayers.toSet() + swedishExcluded
                     val nextExcluded = if (settings.countdownSkipNonPrayers) {
                         hiddenPrayers + NON_PRAYERS_IN_ORDER
                     } else {
@@ -355,7 +357,7 @@ class HomeViewModel
                         countdownText = countdownText,
                         highlightedShariaTime = highlightedShariaTime,
                         is24Hour = settings.is24HourFormat,
-                        hiddenPrayers = settings.hiddenPrayers,
+                        hiddenPrayers = (settings.hiddenPrayers + swedishExcluded).distinct(),
                         isDeveloper = settings.devMode,
                         homeShortcuts = settings.homeShortcuts,
                         hideToolbarCalendar = settings.hideToolbarCalendar,

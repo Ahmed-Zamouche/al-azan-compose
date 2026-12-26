@@ -3,6 +3,7 @@ package com.github.meypod.al_azan.adhan
 import android.util.Log
 import com.github.meypod.al_azan.core.data.audio.AudioDurationProbe
 import com.github.meypod.al_azan.core.domain.model.adhan.AdhanKey
+import com.github.meypod.al_azan.core.domain.model.adhan.NON_SWEDISH_API_PRAYERS
 import com.github.meypod.al_azan.core.domain.model.adhan.Prayer
 import com.github.meypod.al_azan.core.domain.model.adhan.SHARIA_TIMES_IN_ORDER
 import com.github.meypod.al_azan.core.domain.model.adhan.toAdhanKey
@@ -108,6 +109,7 @@ class AdhanScheduler @Inject constructor(
             // When [notifyOnSkippedAdhan] is on, a skipped adhan is NOT passed over: it's still armed but
             // fires sound-off (a silent notify-only notice) instead of being dropped entirely.
             val notifyOnSkip = alarmSettings.notifyOnSkippedAdhan
+            val swedishExcluded = if (effectiveSwedishCityId != null) NON_SWEDISH_API_PRAYERS else emptySet()
             val next = getNextShariaTimesUseCase(
                 instant = Instant.fromEpochMilliseconds(fromMs),
                 calculationParameters = calc.effectiveParameters,
@@ -115,6 +117,7 @@ class AdhanScheduler @Inject constructor(
                 arabicCalendar = settings.selectedArabicCalendar,
                 locationDetail = location,
                 alarmSettings = alarmSettings,
+                excluding = swedishExcluded,
                 swedishCityId = effectiveSwedishCityId,
                 isSkipped = { prayer, prayerTime ->
                     !notifyOnSkip && livePruned.isAdhanSkipped(prayer, prayerTime.toLocalDate())

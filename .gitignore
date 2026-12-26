@@ -31,3 +31,5 @@ todo
 # tablet store screenshots (not published yet)
 **/sevenInchScreenshots/
 **/tenInchScreenshots/
+
+app/release/*

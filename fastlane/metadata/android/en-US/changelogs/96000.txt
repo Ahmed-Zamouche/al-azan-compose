@@ -1,0 +1,2 @@
+- Show only the 6 official Swedish prayer times (Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha) when a Swedish city is selected, hiding non-IFIS calculated rows (Sunset, Midnight, Tahajjud)
+- Ensure chronological ordering across widgets, home screen, notifications, and alarms in Swedish city mode

@@ -2,6 +2,7 @@ package com.github.meypod.al_azan.main.upcoming_alarms
 
 import com.github.meypod.al_azan.core.data.audio.AudioDurationProbe
 import com.github.meypod.al_azan.core.domain.model.adhan.AdhanKey
+import com.github.meypod.al_azan.core.domain.model.adhan.NON_SWEDISH_API_PRAYERS
 import com.github.meypod.al_azan.core.domain.model.adhan.Prayer
 import com.github.meypod.al_azan.core.domain.model.adhan.SHARIA_TIMES_IN_ORDER
 import com.github.meypod.al_azan.core.domain.model.adhan.toAdhanKey
@@ -91,7 +92,9 @@ class GetUpcomingIntrusiveAlarmsUseCase @Inject constructor(
                 swedishCityId = calc.swedishCityId,
             )
 
+            val swedishExcluded = if (calc.swedishCityId != null) NON_SWEDISH_API_PRAYERS else emptySet()
             for (prayer in SHARIA_TIMES_IN_ORDER) {
+                if (prayer in swedishExcluded) continue
                 val fire = times.forPrayer(prayer)
                 if (fire < now) continue
                 if (!alarmSettings.getNotifSettings(prayer).shouldFireFor(fire)) continue
@@ -117,6 +120,7 @@ class GetUpcomingIntrusiveAlarmsUseCase @Inject constructor(
 
             for (reminder in reminders) {
                 if (!reminder.enabled) continue
+                if (reminder.prayer in swedishExcluded) continue
                 val offset = (reminder.duration * reminder.durationModifier).toDuration(DurationUnit.MINUTES)
                 val fire = times.forPrayer(reminder.prayer) + offset
                 if (fire < now) continue

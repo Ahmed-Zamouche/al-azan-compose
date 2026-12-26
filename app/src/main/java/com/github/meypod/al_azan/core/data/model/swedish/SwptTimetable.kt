@@ -84,16 +84,31 @@ class SwptTimetable private constructor(
         )
     }
 
-    /** Returns exact prayer [Instant]s for [date] in Europe/Stockholm. */
+    /**
+     * Returns exact prayer [Instant]s for [date] in Europe/Stockholm.
+     *
+     * If a late-night summer prayer (such as Isha in northern Sweden) wraps past 00:00 in fixed
+     * CET (so its minutes value is smaller than the preceding prayer's), it is anchored to
+     * `date + 1 day` so all 6 instants remain strictly chronological.
+     */
     fun prayerInstants(date: LocalDate): SwedishPrayerInstants {
         val raw = dayMinutes(date)
+        var currentDate = date
+        var prevMinutes = raw.fajr
+        fun nextInstant(minutes: Int): Instant {
+            if (minutes < prevMinutes) {
+                currentDate = currentDate.plusDays(1)
+            }
+            prevMinutes = minutes
+            return cetMinutesToInstant(currentDate, minutes, utcOffsetMinutes, applyDst)
+        }
         return SwedishPrayerInstants(
-            fajr = cetMinutesToInstant(date, raw.fajr, utcOffsetMinutes, applyDst),
-            sunrise = cetMinutesToInstant(date, raw.sunrise, utcOffsetMinutes, applyDst),
-            dhuhr = cetMinutesToInstant(date, raw.dhuhr, utcOffsetMinutes, applyDst),
-            asr = cetMinutesToInstant(date, raw.asr, utcOffsetMinutes, applyDst),
-            maghrib = cetMinutesToInstant(date, raw.maghrib, utcOffsetMinutes, applyDst),
-            isha = cetMinutesToInstant(date, raw.isha, utcOffsetMinutes, applyDst),
+            fajr = cetMinutesToInstant(currentDate, raw.fajr, utcOffsetMinutes, applyDst),
+            sunrise = nextInstant(raw.sunrise),
+            dhuhr = nextInstant(raw.dhuhr),
+            asr = nextInstant(raw.asr),
+            maghrib = nextInstant(raw.maghrib),
+            isha = nextInstant(raw.isha),
         )
     }
 

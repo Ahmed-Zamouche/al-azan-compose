@@ -243,9 +243,45 @@ class SwptTimetableTest {
         val overridden = IfisTimesOverride.applyOverride(base, timetable, LocalDate.of(2026, 12, 31))
 
         // Maghrib Dec 31: 15:00 CET = 14:00Z; Fajr Jan 1: 06:00 CET = 05:00Z -> night = 15h
+        assertEquals(Instant.parse("2026-12-31T14:00:00Z"), overridden.sunset)
         assertEquals(Instant.parse("2026-12-31T14:00:00Z"), overridden.maghrib)
         assertEquals(Instant.parse("2026-12-31T21:30:00Z"), overridden.midnight) // +7h30m
         assertEquals(Instant.parse("2027-01-01T00:00:00Z"), overridden.tahajjud) // +10h00m
+    }
+
+    @Test
+    fun northernSummerIshaWrappingPastCetMidnightRollsToNextDateAndStaysMonotonic() {
+        val records = Array(SwptTimetable.FULL_YEAR_DAYS) {
+            // Fajr 00:45 CET (01:45 CEST), Maghrib 22:10 CET (23:10 CEST), Isha 00:05 CET (01:05 CEST next day)
+            intArrayOf(45, 165, 725, 960, 1330, 5)
+        }
+        val timetable = SwptTimetable.parse(buildSwptV2(records))
+        val date = LocalDate.of(2026, 6, 21)
+
+        val instants = timetable.prayerInstants(date)
+        // Maghrib: 2026-06-21 22:10 CET = 21:10Z; Isha: 2026-06-22 00:05 CET = 23:05Z (after Maghrib!)
+        assertEquals(Instant.parse("2026-06-21T21:10:00Z"), instants.maghrib)
+        assertEquals(Instant.parse("2026-06-21T23:05:00Z"), instants.isha)
+        assertTrue(instants.isha > instants.maghrib)
+
+        val dummy = Instant.parse("2026-06-21T00:00:00Z")
+        val base = ShariaTimes(
+            forInstant = dummy,
+            forDate = DateComponents(2026, 6, 21),
+            fajr = dummy,
+            sunrise = dummy,
+            dhuhr = dummy,
+            asr = dummy,
+            sunset = dummy,
+            maghrib = dummy,
+            isha = dummy,
+            midnight = dummy,
+            tahajjud = dummy,
+        )
+        val overridden = IfisTimesOverride.applyOverride(base, timetable, date)
+        assertTrue(overridden.maghrib <= overridden.isha)
+        assertTrue(overridden.isha <= overridden.midnight)
+        assertTrue(overridden.midnight <= overridden.tahajjud)
     }
 
     companion object {

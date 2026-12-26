@@ -293,4 +293,18 @@ class BuildWidgetDataUseCaseTest {
         assertTrue(useCase().invoke(at(9.0), settings(showWidget = true), calc(), location)!!.showNotification)
         assertFalse(useCase().invoke(at(9.0), settings(showWidget = false), calc(), location)!!.showNotification)
     }
+
+    @Test
+    fun `swedish city mode hides Sunset Midnight and Tahajjud rows automatically`() {
+        val result = useCase().invoke(
+            at(9.0),
+            settings(hidden = emptyList()),
+            CalculationSettings(parameters = params, swedishCityId = "stockholm"),
+            location,
+        )!!
+        assertEquals(
+            listOf(Prayer.Fajr, Prayer.Sunrise, Prayer.Dhuhr, Prayer.Asr, Prayer.Maghrib, Prayer.Isha),
+            result.rows.map { it.prayer },
+        )
+    }
 }

@@ -2,6 +2,7 @@ package com.github.meypod.al_azan.reminder
 
 import android.util.Log
 import com.github.meypod.al_azan.core.data.audio.AudioDurationProbe
+import com.github.meypod.al_azan.core.domain.model.adhan.NON_SWEDISH_API_PRAYERS
 import com.github.meypod.al_azan.core.domain.model.adhan.Prayer
 import com.github.meypod.al_azan.core.domain.model.alarm.AlarmSchedulingDefaults
 import com.github.meypod.al_azan.core.domain.model.alarm.ScheduledAlarm
@@ -129,6 +130,7 @@ class ReminderScheduler @Inject constructor(
 
             for (reminder in reminders) {
                 if (!reminder.enabled) continue
+                if (effectiveCalc.swedishCityId != null && reminder.prayer in NON_SWEDISH_API_PRAYERS) continue
                 val deliveredMs = settings.deliveredAlarmTimestamps[ReminderContract.notificationId(reminder.id)] ?: 0L
                 val fromMs = maxOf(nowMs, deliveredMs + AlarmSchedulingDefaults.REFIRE_GUARD_MS)
                 // "Skip": pass over any occurrence the user skipped (logical (reminderId, date) match) so

@@ -3,6 +3,7 @@ package com.github.meypod.al_azan.appfunctions
 import androidx.appfunctions.AppFunction
 import androidx.appfunctions.AppFunctionContext
 import androidx.appfunctions.AppFunctionSerializable
+import com.github.meypod.al_azan.core.domain.model.adhan.NON_SWEDISH_API_PRAYERS
 import com.github.meypod.al_azan.core.domain.model.adhan.SHARIA_TIMES_IN_ORDER
 import com.github.meypod.al_azan.core.domain.repository.CalculationSettingsRepository
 import com.github.meypod.al_azan.core.domain.repository.FavoriteLocationsRepository
@@ -104,7 +105,10 @@ class PrayerTimesAppFunctions @Inject constructor(
         )
 
         val timeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
-        val entries = SHARIA_TIMES_IN_ORDER.map { prayer ->
+        val swedishExcluded = if (calcSettings.swedishCityId != null) NON_SWEDISH_API_PRAYERS else emptySet()
+        val entries = SHARIA_TIMES_IN_ORDER
+            .filter { it !in swedishExcluded }
+            .map { prayer ->
             val time = shariaTimes.forPrayer(prayer)
             PrayerTimeEntry(
                 name = prayer.name,

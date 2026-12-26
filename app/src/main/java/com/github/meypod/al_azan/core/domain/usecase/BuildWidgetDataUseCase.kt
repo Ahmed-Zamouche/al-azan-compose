@@ -1,5 +1,6 @@
 package com.github.meypod.al_azan.core.domain.usecase
 
+import com.github.meypod.al_azan.core.domain.model.adhan.NON_SWEDISH_API_PRAYERS
 import com.github.meypod.al_azan.core.domain.model.adhan.Prayer
 import com.github.meypod.al_azan.core.domain.model.adhan.SHARIA_TIMES_IN_ORDER
 import com.github.meypod.al_azan.core.domain.model.calculation.CalculationLocationDetail
@@ -42,7 +43,8 @@ class BuildWidgetDataUseCase @Inject constructor(
         if (location == null) return null
 
         val arabicCalendarLocale = settings.selectedLocaleForArabicCalendar ?: settings.selectedLocale
-        val hidden = settings.hiddenWidgetPrayers.toSet()
+        val swedishExcluded = if (calcSettings.swedishCityId != null) NON_SWEDISH_API_PRAYERS else emptySet()
+        val hidden = settings.hiddenWidgetPrayers.toSet() + swedishExcluded
 
         val shariaTimes = getShariaTimesUseCase(
             instant = instant,
@@ -67,7 +69,7 @@ class BuildWidgetDataUseCase @Inject constructor(
             // Determine the current prayer considering hidden ones too. If it's visible, highlight it.
             // If it's hidden, only the two combinable pairs fall back to their earlier prayer (when that
             // one is visible); any other hidden current prayer highlights nothing (e.g. after Midnight).
-            val current = shariaTimes.currentPrayer(instant)
+            val current = shariaTimes.currentPrayer(instant, excluding = swedishExcluded)
             when {
                 current == null -> null
                 current !in hidden -> current

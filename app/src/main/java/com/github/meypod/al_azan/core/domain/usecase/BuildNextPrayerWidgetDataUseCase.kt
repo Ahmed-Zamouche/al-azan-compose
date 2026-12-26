@@ -1,5 +1,6 @@
 package com.github.meypod.al_azan.core.domain.usecase
 
+import com.github.meypod.al_azan.core.domain.model.adhan.NON_SWEDISH_API_PRAYERS
 import com.github.meypod.al_azan.core.domain.model.adhan.SHARIA_TIMES_IN_ORDER
 import com.github.meypod.al_azan.core.domain.model.calculation.CalculationLocationDetail
 import com.github.meypod.al_azan.core.domain.model.calculation.CalculationSettings
@@ -27,7 +28,8 @@ class BuildNextPrayerWidgetDataUseCase @Inject constructor(
         val parameters = calcSettings.effectiveParameters
         if (location == null) return null
 
-        val selected = settings.countdownWidgetPrayers.toSet()
+        val swedishExcluded = if (calcSettings.swedishCityId != null) NON_SWEDISH_API_PRAYERS else emptySet()
+        val selected = settings.countdownWidgetPrayers.toSet() - swedishExcluded
         if (selected.isEmpty()) return null
         val excluding = SHARIA_TIMES_IN_ORDER.toSet() - selected
 

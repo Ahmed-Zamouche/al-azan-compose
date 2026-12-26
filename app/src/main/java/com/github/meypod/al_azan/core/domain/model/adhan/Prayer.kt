@@ -49,3 +49,7 @@ val SHARIA_TIMES_IN_ORDER: List<Prayer> = Prayer.entries.toList()
 
 val NON_PRAYERS_IN_ORDER: List<Prayer> =
     Prayer.entries.filter { it.isNonPrayer }
+
+/** Calculated non-prayer times that are not part of the 6 official Swedish IFIS times. */
+val NON_SWEDISH_API_PRAYERS: Set<Prayer> =
+    setOf(Prayer.Sunset, Prayer.Midnight, Prayer.Tahajjud)
